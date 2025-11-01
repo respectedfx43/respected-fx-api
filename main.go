@@ -17,6 +17,7 @@ import (
 	hookgw "rfx/log/hook/gateway"
 	"rfx/notification/email"
 	emailgw "rfx/notification/email/gateway"
+
 	"github.com/spf13/viper"
 )
 
@@ -55,10 +56,9 @@ func init() {
 
 	// Init Database
 	databaseIf, err = databasegw.DBConnect(databasegw.DBTYPE("mongodb"), map[string]string{
-		// "url":      "mongodb://mongodb.railway.internal",
-		"url":      "mongodb://mongo:IjYRTLrFCsfVQDkFHPRKDCWUQQFnKNTf@monorail.proxy.rlwy.net:34387",
-		"username": "mongo",
-		"password": "IjYRTLrFCsfVQDkFHPRKDCWUQQFnKNTf",
+		"url":      viper.GetString("MONGODB_URL"),
+		"username": viper.GetString("MONGODB_USERNAME"),
+		"password": viper.GetString("MONGODB_PASSWORD"),
 	})
 	if err != nil {
 		serviceLogger.Log.Errorln(err)
