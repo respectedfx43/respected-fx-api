@@ -110,6 +110,16 @@ func (re *Rest) writeJSON(w http.ResponseWriter, v interface{}) {
 	}
 }
 
+// HealthCheck provides a simple health check endpoint for Railway and other monitoring services
+func (re *Rest) HealthCheck(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusOK)
+	re.writeJSON(w, Response{
+		Status:     "200 OK",
+		StatusCode: http.StatusOK,
+		Message:    "Service is healthy",
+	})
+}
+
 func (re *Rest) generateAccessTkn(duration time.Duration, email string) (string, error) {
 	expirationTime := time.Now().Add(duration)
 

@@ -71,6 +71,9 @@ func Start(secret string, endpoint string, databaseIf database.Interface, cacheI
 	r.Use(Cors)
 	r.Use(requestLog(serviceLogger))
 
+	// Health check endpoint for Railway and monitoring services
+	r.Methods("GET").Path("/health").HandlerFunc(rest.HealthCheck)
+
 	// Client route
 	cr := r.PathPrefix("/clr").Subrouter()
 	client.Route(cr, rest, secret, mediabaseIf, serviceLogger)
