@@ -22,6 +22,43 @@ import (
 	"golang.org/x/crypto/bcrypt"
 )
 
+func getEmailQueryParam(r *http.Request, key string) string {
+	if r == nil || r.URL == nil {
+		return ""
+	}
+
+	rawValue := ""
+	for _, pair := range strings.Split(r.URL.RawQuery, "&") {
+		if pair == "" {
+			continue
+		}
+
+		parts := strings.SplitN(pair, "=", 2)
+		paramKey, err := url.QueryUnescape(parts[0])
+		if err != nil || paramKey != key {
+			continue
+		}
+
+		if len(parts) == 1 {
+			return ""
+		}
+
+		rawValue = parts[1]
+		break
+	}
+
+	if rawValue == "" {
+		return strings.TrimSpace(r.URL.Query().Get(key))
+	}
+
+	decodedValue, err := url.PathUnescape(rawValue)
+	if err != nil {
+		return strings.TrimSpace(r.URL.Query().Get(key))
+	}
+
+	return strings.TrimSpace(decodedValue)
+}
+
 // WebhookPayload represents the structure of the FinCra webhook payload -----------------------------
 type WebhookPayload struct {
 	Event string `json:"event"`
@@ -311,7 +348,7 @@ func (re *Rest) ClientLogin(w http.ResponseWriter, r *http.Request) {
 }
 
 func (re *Rest) ClientLogout(w http.ResponseWriter, r *http.Request) {
-	email := r.URL.Query().Get("email")
+	email := getEmailQueryParam(r, "email")
 	re.serviceLogger.Log.Infoln("Deleting PushTkn....")
 
 	err := re.DB.DeletePushTkn(email)
@@ -398,7 +435,7 @@ func (re *Rest) GetSignature(w http.ResponseWriter, r *http.Request) {
 }
 
 func (re *Rest) GetProfile(w http.ResponseWriter, r *http.Request) {
-	email := r.URL.Query().Get("email")
+	email := getEmailQueryParam(r, "email")
 
 	usr, err := re.DB.GetProfile(email)
 	if err != nil {
@@ -477,7 +514,9 @@ func (re *Rest) UpdatePassword(w http.ResponseWriter, r *http.Request) {
 
 	fmt.Println(cp, np)
 
-	creds, err := re.DB.GetCredential(r.URL.Query().Get("email"))
+	email := getEmailQueryParam(r, "email")
+
+	creds, err := re.DB.GetCredential(email)
 	if err != nil {
 		re.serviceLogger.Log.Errorln(err)
 		w.WriteHeader(http.StatusNotFound)
@@ -510,7 +549,7 @@ func (re *Rest) UpdatePassword(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// save data to database
-	err = re.DB.UpdatePassword(np, r.URL.Query().Get("email"))
+	err = re.DB.UpdatePassword(np, email)
 	if err != nil {
 		w.WriteHeader(http.StatusInternalServerError)
 		re.writeJSON(w, Response{
@@ -615,7 +654,7 @@ func (re *Rest) CreateTx(w http.ResponseWriter, r *http.Request) {
 }
 
 func (re *Rest) GetCheckoutURL(w http.ResponseWriter, r *http.Request) {
-	email := r.URL.Query().Get("email")
+	email := getEmailQueryParam(r, "email")
 	amount := r.URL.Query().Get("amount")
 	txID := r.URL.Query().Get("txID")
 
@@ -868,7 +907,7 @@ func (re *Rest) ValidateTxWebhookFW(w http.ResponseWriter, r *http.Request) {
 }
 
 func (re *Rest) GetTxs(w http.ResponseWriter, r *http.Request) {
-	email := r.URL.Query().Get("email")
+	email := getEmailQueryParam(r, "email")
 
 	txs, err := re.DB.GetTransactions(email)
 	if err != nil {
@@ -1066,7 +1105,7 @@ func GenerateRandomPin() (string, error) {
 }
 
 func (re *Rest) SendPasswordResetPin(w http.ResponseWriter, r *http.Request) {
-	email := r.URL.Query().Get("email")
+	email := getEmailQueryParam(r, "email")
 
 	// Check if there is an already existing account with the email.
 	if err := re.DB.CheckCredential(email); err == mongo.ErrNoDocuments {
@@ -1109,7 +1148,7 @@ func (re *Rest) SendPasswordResetPin(w http.ResponseWriter, r *http.Request) {
 }
 
 func (re *Rest) ConfirmPasswordResetPin(w http.ResponseWriter, r *http.Request) {
-	email := r.URL.Query().Get("email")
+	email := getEmailQueryParam(r, "email")
 	pin := r.URL.Query().Get("pin")
 
 	// retrieve from cache
@@ -1188,7 +1227,7 @@ func (re *Rest) GetReferrals(w http.ResponseWriter, r *http.Request) {
 }
 
 func (re *Rest) DeleteCustomer(w http.ResponseWriter, r *http.Request) {
-	email := r.URL.Query().Get("email")
+	email := getEmailQueryParam(r, "email")
 	password := r.URL.Query().Get("password")
 
 	creds, err := re.DB.GetCredential(email)
@@ -1220,7 +1259,7 @@ func (re *Rest) DeleteCustomer(w http.ResponseWriter, r *http.Request) {
 }
 
 func (re *Rest) SendEmailVerificationPin(w http.ResponseWriter, r *http.Request) {
-	email := r.URL.Query().Get("email")
+	email := getEmailQueryParam(r, "email")
 
 	// Check if there is an already existing account with the email.
 	if err := re.DB.CheckCredential(email); err != mongo.ErrNoDocuments {
@@ -1263,7 +1302,7 @@ func (re *Rest) SendEmailVerificationPin(w http.ResponseWriter, r *http.Request)
 }
 
 func (re *Rest) SendReferralRequestVerificationPin(w http.ResponseWriter, r *http.Request) {
-	email := r.URL.Query().Get("email")
+	email := getEmailQueryParam(r, "email")
 	refID := r.FormValue("refID")
 
 	// generate 4 digit pin

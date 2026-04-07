@@ -372,7 +372,7 @@ func (re *Rest) GetAdminTransactions(w http.ResponseWriter, r *http.Request) {
 }
 
 func (re *Rest) GetUserTransactions(w http.ResponseWriter, r *http.Request) {
-	email := r.URL.Query().Get("email")
+	email := getEmailQueryParam(r, "email")
 
 	// save data to database
 	txs, err := re.DB.GetUserTransactions(email)
@@ -783,7 +783,7 @@ func (re *Rest) ReopenTransaction(w http.ResponseWriter, r *http.Request) {
 }
 
 func (re *Rest) GetAdminProfile(w http.ResponseWriter, r *http.Request) {
-	email := r.URL.Query().Get("email")
+	email := getEmailQueryParam(r, "email")
 
 	fmt.Println(email)
 
@@ -1183,7 +1183,9 @@ func (re *Rest) UpdateAdminPassword(w http.ResponseWriter, r *http.Request) {
 
 	fmt.Println("---------", cp, np)
 
-	creds, err := re.DB.GetAdminCredential(r.URL.Query().Get("email"))
+	email := getEmailQueryParam(r, "email")
+
+	creds, err := re.DB.GetAdminCredential(email)
 	if err != nil {
 		re.serviceLogger.Log.Errorln(err)
 		w.WriteHeader(http.StatusNotFound)
@@ -1215,7 +1217,7 @@ func (re *Rest) UpdateAdminPassword(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// save data to database
-	err = re.DB.UpdateAdminPassword(np, r.URL.Query().Get("email"))
+	err = re.DB.UpdateAdminPassword(np, email)
 	if err != nil {
 		w.WriteHeader(http.StatusInternalServerError)
 		re.writeJSON(w, Response{

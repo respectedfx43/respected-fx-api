@@ -2,8 +2,11 @@ package mailgun
 
 import (
 	"context"
-	"log"
+	"errors"
+	"fmt"
+	netmail "net/mail"
 	"rfx/notification/email"
+	"strings"
 	"time"
 
 	"github.com/mailgun/mailgun-go/v5"
@@ -27,77 +30,83 @@ func InitMailgunInstance(Config map[string]string) email.Interface {
 }
 
 func (mg *Mailgun) SendWelcomeEmail(rName, rEmail string) (int, error) {
-	message := mailgun.NewMessage(mg.domain, mg.senderEmail, "Welcome to Respected FX", "", rEmail)
-	message.SetTemplate("welcometemplate") // Set your template name here
-	message.AddTemplateVariable("name", rName)
-
-	ctx, cancel := context.WithTimeout(context.Background(), time.Second*10)
-	defer cancel()
-
-	_, err := mg.client.Send(ctx, message)
-	if err != nil {
-		log.Fatal(err)
-		return 0, err
-	}
-
-	return 0, nil
+	return mg.sendTemplateEmail(
+		"Welcome to Respected FX",
+		"welcometemplate",
+		rEmail,
+		map[string]interface{}{"name": rName},
+	)
 }
 
 func (mg *Mailgun) SendResetPinEmail(email, pin string) (int, error) {
-	message := mailgun.NewMessage(mg.domain, mg.senderEmail, "Reset Your PIN", "", email)
-	message.SetTemplate("passwordresettemplate")
-	message.AddTemplateVariable("email", email)
-	message.AddTemplateVariable("pin", pin)
-
-	ctx, cancel := context.WithTimeout(context.Background(), time.Second*10)
-	defer cancel()
-
-	_, err := mg.client.Send(ctx, message)
-	if err != nil {
-		log.Fatal(err)
-		return 0, err
-	}
-
-	return 0, nil
+	return mg.sendTemplateEmail(
+		"Reset Your PIN",
+		"passwordresettemplate",
+		email,
+		map[string]interface{}{"email": email, "pin": pin},
+	)
 }
 
 func (mg *Mailgun) SendVerificationPinEmail(email, pin string) (int, error) {
-	message := mailgun.NewMessage(mg.domain, mg.senderEmail, "Verify Your Email", "", email)
-	message.SetTemplate("emailverificationtemplate")
-	message.AddTemplateVariable("email", email)
-	message.AddTemplateVariable("pin", pin)
-
-	ctx, cancel := context.WithTimeout(context.Background(), time.Second*10)
-	defer cancel()
-
-	_, err := mg.client.Send(ctx, message)
-	if err != nil {
-		log.Fatal(err)
-		return 0, err
-	}
-
-	return 0, nil
+	return mg.sendTemplateEmail(
+		"Verify Your Email",
+		"emailverificationtemplate",
+		email,
+		map[string]interface{}{"email": email, "pin": pin},
+	)
 }
 
 func (mg *Mailgun) SendReferralRequestVerificationPinEmail(email, pin string) (int, error) {
-	message := mailgun.NewMessage(mg.domain, mg.senderEmail, "Referral Request Verification", "", email)
-	message.SetTemplate("referralTemplate")
-	message.AddTemplateVariable("email", email)
-	message.AddTemplateVariable("pin", pin)
+	return mg.sendTemplateEmail(
+		"Referral Request Verification",
+		"referralTemplate",
+		email,
+		map[string]interface{}{"email": email, "pin": pin},
+	)
+}
 
-	ctx, cancel := context.WithTimeout(context.Background(), time.Second*10)
-	defer cancel()
-
-	_, err := mg.client.Send(ctx, message)
+func (mg *Mailgun) sendTemplateEmail(subject, template, recipient string, variables map[string]interface{}) (int, error) {
+	normalizedRecipient, err := normalizeRecipientAddress(recipient)
 	if err != nil {
-		log.Fatal(err)
 		return 0, err
 	}
 
-	return 0, nil
+	message := mailgun.NewMessage(mg.domain, mg.senderEmail, subject, "", normalizedRecipient)
+	message.SetTemplate(template)
+
+	for key, value := range variables {
+		message.AddTemplateVariable(key, value)
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	_, err = mg.client.Send(ctx, message)
+	if err != nil {
+		var responseErr *mailgun.UnexpectedResponseError
+		if errors.As(err, &responseErr) {
+			return responseErr.Actual, fmt.Errorf("mailgun send failed for %q: %w", normalizedRecipient, err)
+		}
+
+		return 0, fmt.Errorf("mailgun send failed for %q: %w", normalizedRecipient, err)
+	}
+
+	return 202, nil
 }
 
-// func (mg *Mailgun) SendMultiEmail() error {}
+func normalizeRecipientAddress(recipient string) (string, error) {
+	recipient = strings.TrimSpace(recipient)
+	if recipient == "" {
+		return "", fmt.Errorf("recipient email is required")
+	}
+
+	parsedAddress, err := netmail.ParseAddress(recipient)
+	if err != nil {
+		return "", fmt.Errorf("invalid recipient email %q: %w", recipient, err)
+	}
+
+	return parsedAddress.Address, nil
+}
 
 // bulk email
 //Rate
