@@ -65,11 +65,9 @@ func init() {
 	}
 
 	// Init Email
-	emailIf = emailgw.EConnect(emailgw.ETYPE("mailgun"), map[string]string{
-		"API_KEY":      viper.GetString("MAILGUN_API_KEY"),
-		"SENDER_NAME":  viper.GetString("SENDER_NAME"),
-		"SENDER_EMAIL": viper.GetString("SENDER_EMAIL"),
-		"DOMAIN":       viper.GetString("DOMAIN"),
+	emailIf = emailgw.EConnect(emailgw.ETYPE("resend"), map[string]string{
+		"API_KEY": viper.GetString("RESEND_API_KEY"),
+		"FROM":    viper.GetString("RESEND_FROM"),
 	})
 
 	// Init Mediabase
